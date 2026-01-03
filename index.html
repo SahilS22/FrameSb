@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUMIÈRE | Premium Artisan Photo Frames</title>
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;1,400&family=Inter:wght@200;400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            /* Light Mode (Default) */
+            --bg-color: #fcfcfc;
+            --bg-gradient: radial-gradient(circle at top right, #ffffff, #f0f4f8, #e2e8f0);
+            --text-main: #1a1a1a;
+            --text-muted: #64748b;
+            --glass: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(0, 0, 0, 0.08);
+            --accent-gradient: linear-gradient(90deg, #4ade80 0%, #2dd4bf 100%);
+            --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            --drawer-bg: #ffffff;
+            
+            /* Frame Colors */
+            --wood-dark: #2e1a0a;
+            --wood-matte: #ffffff;
+        }
+
+        .dark {
+            /* Dark Mode */
+            --bg-color: #0a0a0a;
+            --bg-gradient: radial-gradient(circle at top right, #1a1a1a, #0a0a0a, #000000);
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --card-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            --drawer-bg: #0d0d0d;
+            
+            --wood-matte: #f1f1f1;
+        }
+
+        /* --- GLOBAL STYLES --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            scroll-behavior: smooth;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .serif { font-family: 'Cormorant Garamond', serif; }
+        .price-font { font-family: 'Inter', sans-serif; font-weight: 800; letter-spacing: -0.02em; }
+
+        /* --- SCROLLING BANNER --- */
+        .marquee-container {
+            background: var(--accent-gradient);
+            color: #000;
+            padding: 8px 0;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            overflow: hidden;
+            white-space: nowrap;
+            position: relative;
+            z-index: 50;
+        }
+
+        .marquee-content {
+            display: inline-block;
+            animation: marquee 40s linear infinite;
+        }
+
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* --- GLASSMORPHISM & REFLECTION --- */
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: var(--card-shadow);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card:hover {
+            border-color: #4ade80;
+            transform: translateY(-8px);
+        }
+
+        .glass-reflection-layer {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, 
+                rgba(255,255,255,0.3) 0%, 
+                rgba(255,255,255,0) 50%, 
+                rgba(255,255,255,0.1) 100%
+            );
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* --- WOODEN FRAME EFFECT --- */
+        .wood-frame {
+            background-color: var(--wood-matte);
+            padding: 5px; 
+            border: 7px solid var(--wood-dark); 
+            box-shadow: 
+                inset 0 0 10px rgba(0,0,0,0.3),
+                10px 20px 40px rgba(0,0,0,0.3);
+            border-radius: 2px;
+            position: relative;
+            transition: transform 0.6s ease;
+            overflow: hidden;
+        }
+
+        .wood-frame::after {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 50%);
+            pointer-events: none;
+        }
+
+        .wood-frame:hover {
+            transform: scale(1.03) rotate(1deg);
+            z-index: 10;
+        }
+
+        .wood-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* --- MASONRY HERO GRID --- */
+        .masonry-wrapper {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+        .item-tall { height: 320px; }
+        .item-short { height: 200px; }
+        .item-medium { height: 260px; }
+
+        /* --- SCROLL REVEAL --- */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* --- POPUP MODAL & CAROUSEL --- */
+        #product-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(15px);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            width: 100%;
+            max-width: 1050px;
+            max-height: 90vh;
+            overflow: hidden;
+            background: var(--drawer-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 28px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+        @media (max-width: 1024px) { 
+            .modal-content { 
+                grid-template-columns: 1fr; 
+                overflow-y: auto;
+            } 
+        }
+
+        /* Carousel Styles */
+        .carousel-container {
+            position: relative;
+            width: 100%;
+            height: 450px;
+            background: rgba(0,0,0,0.03);
+            overflow: hidden;
+        }
+        
+        .carousel-track {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .carousel-slide {
+            min-width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .carousel-slide img, .carousel-slide video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; 
+        }
+
+        .carousel-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.8);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 20;
+            transition: 0.3s;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        .carousel-nav:hover { background: #fff; transform: translateY(-50%) scale(1.1); }
+        .carousel-prev { left: 15px; }
+        .carousel-next { right: 15px; }
+
+        .carousel-indicators {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 20;
+        }
+        .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.2);
+            transition: 0.3s;
+        }
+        .dot.active {
+            background: #4ade80;
+            width: 18px;
+            border-radius: 10px;
+        }
+
+        /* --- DRAWERS --- */
+        .side-drawer {
+            position: fixed;
+            top: 0;
+            right: 0;
+            height: 100%;
+            width: 100%;
+            max-width: 420px;
+            background: var(--drawer-bg);
+            z-index: 4000;
+            transform: translateX(100%);
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            border-left: 1px solid var(--glass-border);
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+        }
+        .side-drawer.active { transform: translateX(0); }
+
+        /* --- BUTTONS --- */
+        .cta-gradient { background: var(--accent-gradient); color: #000; font-weight: 700; transition: 0.3s; }
+        .btn-plus-glass {
+            width: 42px; height: 42px; background: rgba(0,0,0,0.05);
+            border: 1px solid var(--glass-border); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; transition: 0.3s;
+        }
+        .dark .btn-plus-glass { background: rgba(255,255,255,0.05); }
+        .btn-plus-glass:hover { border-color: #4ade80; color: #4ade80; transform: scale(1.1); }
+        
+        .wishlist-btn.active svg {
+            fill: #ff4b2b !important;
+            stroke: #ff4b2b !important;
+        }
+
+        .full-container { width: 100%; max-width: 96%; margin: 0 auto; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- SCROLLING BANNER -->
+    <div class="marquee-container">
+        <div class="marquee-content" id="dynamic-marquee">
+            <!-- Content loaded dynamically from Admin Settings -->
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <header class="w-full bg-transparent px-6 md:px-10 py-5 flex justify-between items-center relative z-50">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 border border-[#4ade80] flex items-center justify-center rotate-45">
+                <span class="rotate-[-45deg] font-bold text-[10px]">LM</span>
+            </div>
+            <span class="serif text-2xl tracking-[0.1em] uppercase font-bold">Lumière</span>
+        </div>
+        
+        <div class="hidden lg:flex gap-10 text-[10px] uppercase tracking-[0.3em] opacity-60 font-bold">
+            <a href="#hero" class="hover:text-[#4ade80] transition">Home</a>
+            <a href="#collections" class="hover:text-[#4ade80] transition">Collections</a>
+            <a href="#" class="hover:text-[#4ade80] transition">Custom Workshop</a>
+        </div>
+
+        <div class="flex items-center gap-4 md:gap-6">
+            <button onclick="toggleTheme()" class="p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-full transition">
+                <i data-lucide="sun" id="theme-icon-light"></i>
+                <i data-lucide="moon" id="theme-icon-dark" class="hidden"></i>
+            </button>
+            
+            <button onclick="toggleWishDrawer()" class="relative group">
+                <i data-lucide="heart" class="w-5 h-5 md:w-6 md:h-6 group-hover:text-[#ff4b2b] transition"></i>
+                <span id="wish-count" class="absolute -top-2 -right-2 bg-[#ff4b2b] text-white text-[9px] font-bold px-1.5 rounded-full hidden">0</span>
+            </button>
+            
+            <button onclick="toggleCartDrawer()" class="relative group">
+                <i data-lucide="shopping-bag" class="w-5 h-5 md:w-6 md:h-6 group-hover:text-[#4ade80] transition"></i>
+                <span id="cart-badge" class="absolute -top-2 -right-2 bg-[#4ade80] text-black text-[9px] font-bold px-1.5 rounded-full hidden">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- HERO SECTION -->
+    <section id="hero" class="py-6 md:py-10 full-container">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+            
+            <div class="animate__animated animate__fadeInLeft text-center lg:text-left">
+                <div class="inline-flex items-center gap-2 bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 px-3 py-1.5 rounded-full mb-6">
+                    <span class="w-2 h-2 bg-[#4ade80] rounded-full animate-pulse"></span>
+                    <span class="text-[9px] uppercase tracking-widest font-bold opacity-70">Boutique Frame Atelier</span>
+                </div>
+                <h1 class="serif text-5xl md:text-8xl leading-none mb-6">Fire your <br> <span class="italic font-light">decorator.</span></h1>
+                <p class="text-muted text-base md:text-lg font-light leading-relaxed mb-8 mx-auto lg:mx-0 max-w-lg">Preserve your legacy in museum-grade glass and sustainably sourced wood. Handcrafted for the modern home.</p>
+
+                <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                    <a href="#collections" class="cta-gradient px-10 py-5 rounded-xl flex items-center justify-center gap-3 text-xs uppercase tracking-[0.2em]">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i> Explore Collection
+                    </a>
+                    <button id="hero-whatsapp-btn" class="px-10 py-5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 flex items-center justify-center gap-3 text-xs uppercase tracking-[0.2em] hover:bg-black/10 transition">
+                        <i data-lucide="message-square" class="w-4 h-4 text-[#25D366]"></i> WhatsApp Order
+                    </button>
+                </div>
+            </div>
+
+            <!-- HERO MASONRY GRID (Linked to Admin) -->
+            <div class="relative animate__animated animate__fadeInRight">
+                <div class="masonry-wrapper">
+                    <div class="flex flex-col gap-6">
+                        <div class="wood-frame item-short"><img id="hero-img-h1" src=""></div>
+                        <div class="wood-frame item-tall"><img id="hero-img-h2" src=""></div>
+                    </div>
+                    <div class="flex flex-col gap-6 mt-12">
+                        <div class="wood-frame item-tall"><img id="hero-img-h3" src=""></div>
+                        <div class="wood-frame item-medium"><img id="hero-img-h4" src=""></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- COLLECTIONS SECTION -->
+    <section id="collections" class="py-16 bg-black/5 dark:bg-black/40">
+        <div class="full-container">
+            <div class="flex flex-col md:flex-row items-center justify-between mb-12 gap-6 reveal">
+                <h2 class="serif text-4xl md:text-5xl font-bold">Our Collections</h2>
+                <div class="flex items-center gap-3 w-full md:w-auto">
+                    <div class="flex items-center bg-white/40 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-full px-4 py-2.5 w-full md:w-[320px]">
+                        <i data-lucide="search" class="w-4 h-4 opacity-30 mr-2"></i>
+                        <input type="text" id="product-search" placeholder="Search Frames..." class="bg-transparent w-full outline-none text-xs">
+                    </div>
+                </div>
+            </div>
+
+            <!-- PRODUCT GRID -->
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-5" id="product-container">
+                <!-- Products via Firebase -->
+            </div>
+        </div>
+    </section>
+
+    <!-- POPUP MODAL -->
+    <div id="product-modal">
+        <div class="modal-content animate__animated animate__zoomIn">
+            <!-- Carousel Media Section -->
+            <div class="carousel-container bg-black/5">
+                <div class="carousel-track" id="modal-carousel-track">
+                    <!-- Media Slides Injected via JS -->
+                </div>
+                
+                <!-- Navigation -->
+                <button class="carousel-nav carousel-prev" onclick="moveCarousel(-1)">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <button class="carousel-nav carousel-next" onclick="moveCarousel(1)">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Indicators -->
+                <div class="carousel-indicators" id="modal-carousel-dots"></div>
+                
+                <div class="glass-reflection-layer"></div>
+            </div>
+
+            <div class="p-8 md:p-10 flex flex-col relative overflow-y-auto max-h-full">
+                <button onclick="closeModal()" class="absolute top-6 right-6 p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded-full"><i data-lucide="x"></i></button>
+                <p id="modal-tag" class="text-[#4ade80] text-[9px] uppercase tracking-[0.4em] mb-2 font-bold"></p>
+                <h2 id="modal-name" class="serif text-4xl mb-4"></h2>
+                <p id="modal-price" class="price-font text-3xl opacity-90 mb-6"></p>
+                
+                <div class="mb-8">
+                    <h4 class="text-[9px] uppercase tracking-widest opacity-30 mb-2 italic font-bold">Product Description</h4>
+                    <p id="modal-desc" class="text-sm font-light leading-relaxed"></p>
+                </div>
+
+                <div class="mb-10">
+                    <h4 class="text-[9px] uppercase tracking-widest opacity-30 mb-3 font-bold">Select Size</h4>
+                    <div class="flex gap-2">
+                        <button class="px-4 py-1.5 border border-black/10 dark:border-white/10 rounded-full text-[10px] hover:border-[#4ade80]">8x10"</button>
+                        <button class="px-4 py-1.5 border border-[#4ade80] bg-[#4ade80]/10 rounded-full text-[10px]">11x14"</button>
+                        <button class="px-4 py-1.5 border border-black/10 dark:border-white/10 rounded-full text-[10px] hover:border-[#4ade80]">16x20"</button>
+                    </div>
+                </div>
+
+                <div class="mt-auto flex flex-col gap-3">
+                    <div class="flex items-center gap-3">
+                        <button id="modal-buy-now" class="flex-grow py-4 cta-gradient rounded-xl text-[10px] font-bold uppercase tracking-widest">Buy Now on WhatsApp</button>
+                        <button id="modal-add-cart" class="btn-plus-glass"><i data-lucide="plus"></i></button>
+                    </div>
+                    <button id="modal-wish-toggle" class="w-full py-3.5 border border-black/10 dark:border-white/10 rounded-xl flex items-center justify-center gap-2 text-[10px] uppercase font-bold">
+                        <i data-lucide="heart" class="w-4 h-4"></i> Add to Wishlist
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CART DRAWER -->
+    <div id="cart-drawer" class="side-drawer">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="serif text-2xl italic font-bold">Shopping Cart</h2>
+            <button onclick="toggleCartDrawer()"><i data-lucide="x"></i></button>
+        </div>
+        <div id="cart-list" class="flex-grow overflow-y-auto space-y-4 no-scrollbar"></div>
+        <div class="pt-6 border-t border-black/10 dark:border-white/10 mt-6">
+            <div class="flex justify-between items-center mb-6">
+                <span class="opacity-40 text-xs uppercase font-bold">Total</span>
+                <span id="cart-total" class="price-font text-3xl text-[#4ade80]">₹0</span>
+            </div>
+            <button onclick="checkoutWhatsApp()" class="w-full py-4 rounded-xl cta-gradient text-[10px] font-bold uppercase tracking-widest">Order via WhatsApp</button>
+        </div>
+    </div>
+
+    <!-- WISHLIST DRAWER -->
+    <div id="wish-drawer" class="side-drawer">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="serif text-2xl italic font-bold">Your Wishlist</h2>
+            <button onclick="toggleWishDrawer()"><i data-lucide="x"></i></button>
+        </div>
+        <div id="wish-list-container" class="flex-grow overflow-y-auto space-y-4 no-scrollbar"></div>
+    </div>
+
+    <!-- FOOTER RESTORED -->
+    <footer class="py-12 bg-transparent border-t border-black/5 dark:border-white/5 mt-20">
+        <div class="full-container">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-10 items-center">
+                <div class="text-center md:text-left">
+                    <div class="serif text-4xl tracking-widest uppercase mb-4 text-[#4ade80] font-bold">Lumière</div>
+                    <p class="text-muted text-xs leading-relaxed max-w-xs mx-auto md:mx-0">Premium museum-grade frames handcrafted for your sacred memories.</p>
+                </div>
+                <div class="text-center">
+                    <h4 class="text-[9px] uppercase tracking-[0.3em] font-bold mb-4 opacity-50">Connect</h4>
+                    <p class="text-xs text-muted font-bold" id="footer-wa-display">+91 9975042735 |+91 9022440996 <br> hello@lumiere.com</p>
+                </div>
+                <div class="text-center md:text-right">
+                    <h4 class="text-[9px] uppercase tracking-[0.3em] font-bold mb-4 opacity-50">Workshop</h4>
+                    <p class="text-xs text-muted">Opposite NIT Park, Medical Square, <br> Nagpur 440024</p>
+                </div>
+            </div>
+            <div class="pt-8 text-center"><p class="text-[8px] uppercase tracking-widest opacity-20 font-bold">© 2026 Lumière Artisan Frames.</p></div>
+        </div>
+    </footer>
+
+    <!-- LOGIC -->
+    <script>
+        // REPLACE WITH YOUR FIREBASE CONFIG
+        const firebaseConfig = {
+  apiKey: "AIzaSyBoFuHriOruy2SrwkDbjH_bqD1zoMlRJzA",
+  authDomain: "framee-590ec.firebaseapp.com",
+  projectId: "framee-590ec",
+  storageBucket: "framee-590ec.firebasestorage.app",
+  messagingSenderId: "768835510",
+  appId: "1:768835510:web:4ecf382ea2f4b1e8298b17"
+        
+};
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        lucide.createIcons();
+        let products = [];
+        let cart = [];
+        let wishlist = JSON.parse(localStorage.getItem('lumiere_wishlist')) || [];
+        let waNumber = "919876543210";
+        
+        // Carousel State
+        let currentSlideIndex = 0;
+        let activeMediaArray = [];
+
+        // --- FETCH SYNCED DATA ---
+        function initApp() {
+            // Visit Tracking
+            if (!sessionStorage.getItem('visited')) {
+                db.ref('stats/visits').transaction(current => (current || 0) + 1);
+                sessionStorage.setItem('visited', 'true');
+            }
+
+            // Settings Sync
+            db.ref('settings').on('value', snap => {
+                const data = snap.val();
+                if(data) {
+                    const text = (data.bannerText + " — ").repeat(10);
+                    document.getElementById('dynamic-marquee').innerText = text;
+                    waNumber = data.whatsapp || "919876543210";
+                    
+                    document.getElementById('hero-whatsapp-btn').onclick = () => window.open(`https://wa.me/${waNumber}`);
+                }
+            });
+            // Hero Sync
+            db.ref('heroImages').on('value', snap => {
+                const data = snap.val();
+                if(data) {
+                    for(let i=1; i<=4; i++) document.getElementById('hero-img-h' + i).src = data['h' + i];
+                }
+            });
+            // Products Sync
+            db.ref('products').on('value', snap => {
+                const data = snap.val();
+                products = [];
+                if(data) {
+                    for(let key in data) products.push({ id: key, ...data[key] });
+                }
+                renderProducts();
+            });
+            updateWishCount();
+        }
+
+        function renderProducts() {
+            const container = document.getElementById('product-container');
+            const search = document.getElementById('product-search').value.toLowerCase();
+            const filtered = products.filter(p => p.name.toLowerCase().includes(search));
+
+            container.innerHTML = filtered.map(p => {
+                const isWished = wishlist.includes(p.id);
+                // Use Cover Image for the catalog grid
+                const cover = p.coverImg || (Array.isArray(p.media) ? p.media[0] : "");
+                
+                return `
+                <div class="glass-card p-3 group flex flex-col reveal">
+                    <div class="relative overflow-hidden rounded-2xl aspect-[4/5] mb-3 cursor-pointer" onclick="openModal('${p.id}')">
+                        <img src="${cover}" class="w-full h-full object-cover group-hover:scale-110 transition duration-700">
+                        <div class="glass-reflection-layer opacity-40 group-hover:opacity-60 transition duration-700"></div>
+                        <button onclick="event.stopPropagation(); toggleWishlist('${p.id}')" class="absolute top-2 right-2 p-2.5 bg-white/40 dark:bg-black/30 backdrop-blur rounded-full wishlist-btn ${isWished ? 'active' : ''} transition z-20">
+                            <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="px-1 mb-3">
+                        <p class="text-[8px] uppercase tracking-widest text-[#4ade80] mb-1 font-bold">#${p.tag}</p>
+                        <h3 class="serif text-base font-bold truncate">${p.name}</h3>
+                        <p class="price-font text-base">₹${p.price}</p>
+                    </div>
+                    <div class="flex items-center gap-2 mt-auto">
+                        <button onclick="buyNowWhatsApp('${p.id}')" class="flex-grow py-3 bg-[#25D366] text-white rounded-xl text-[8px] font-bold uppercase flex items-center justify-center gap-1.5">
+                            <i data-lucide="shopping-cart" class="w-3 h-3"></i> Buy Now
+                        </button>
+                        <button onclick="addToCart('${p.id}')" class="btn-plus-glass"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+            `}).join('');
+            lucide.createIcons();
+            handleReveal();
+        }
+
+        // --- CAROUSEL LOGIC ---
+        function setupCarousel(p) {
+            currentSlideIndex = 0;
+            
+            // Combine Cover Image with the rest of media for the slider
+            let mediaList = Array.isArray(p.media) ? [...p.media] : [];
+            if (p.coverImg) {
+                // Prepend cover image to the array so it shows first
+                mediaList.unshift(p.coverImg);
+            }
+            
+            activeMediaArray = mediaList;
+            
+            const track = document.getElementById('modal-carousel-track');
+            const dotsContainer = document.getElementById('modal-carousel-dots');
+            track.innerHTML = "";
+            dotsContainer.innerHTML = "";
+
+            activeMediaArray.forEach((src, idx) => {
+                const slide = document.createElement('div');
+                slide.className = "carousel-slide";
+                const isVideo = src.match(/\.(mp4|webm|ogg|mov)/i);
+                if (isVideo) {
+                    slide.innerHTML = `<video src="${src}" autoplay muted loop playsinline class="w-full h-full object-contain"></video>`;
+                } else {
+                    slide.innerHTML = `<img src="${src}" class="w-full h-full object-contain">`;
+                }
+                track.appendChild(slide);
+
+                const dot = document.createElement('div');
+                dot.className = `dot ${idx === 0 ? 'active' : ''}`;
+                dot.onclick = () => goToSlide(idx);
+                dotsContainer.appendChild(dot);
+            });
+
+            updateCarouselPosition();
+            const arrows = document.querySelectorAll('.carousel-nav');
+            arrows.forEach(a => a.style.display = activeMediaArray.length <= 1 ? 'none' : 'flex');
+        }
+
+        function moveCarousel(direction) {
+            if(activeMediaArray.length === 0) return;
+            currentSlideIndex = (currentSlideIndex + direction + activeMediaArray.length) % activeMediaArray.length;
+            updateCarouselPosition();
+        }
+
+        function goToSlide(index) {
+            currentSlideIndex = index;
+            updateCarouselPosition();
+        }
+
+        function updateCarouselPosition() {
+            const track = document.getElementById('modal-carousel-track');
+            track.style.transform = `translateX(-${currentSlideIndex * 100}%)`;
+            const dots = document.querySelectorAll('.dot');
+            dots.forEach((dot, idx) => dot.classList.toggle('active', idx === currentSlideIndex));
+        }
+
+        // --- WISHLIST LOGIC ---
+        function toggleWishlist(id) {
+            const index = wishlist.indexOf(id);
+            if(index > -1) {
+                wishlist.splice(index, 1);
+                db.ref('products/' + id + '/wishlistCount').transaction(c => Math.max(0, (c || 0) - 1));
+            } else {
+                wishlist.push(id);
+                db.ref('products/' + id + '/wishlistCount').transaction(c => (c || 0) + 1);
+            }
+            localStorage.setItem('lumiere_wishlist', JSON.stringify(wishlist));
+            updateWishCount();
+            renderProducts();
+            renderWishlistDrawer();
+            
+            // If modal is open, update its UI too
+            const modal = document.getElementById('product-modal');
+            if (modal.style.display === 'flex') {
+                updateModalWishButton(id);
+            }
+        }
+
+        function updateWishCount() {
+            const count = document.getElementById('wish-count');
+            count.innerText = wishlist.length;
+            count.classList.toggle('hidden', wishlist.length === 0);
+        }
+
+        function renderWishlistDrawer() {
+            const container = document.getElementById('wish-list-container');
+            if(wishlist.length === 0) {
+                container.innerHTML = `<p class="text-muted text-center italic mt-10">Wishlist is empty.</p>`;
+                return;
+            }
+            container.innerHTML = wishlist.map(id => {
+                const item = products.find(p => p.id === id);
+                if(!item) return "";
+                const thumb = item.coverImg || (Array.isArray(item.media) ? item.media[0] : "");
+                return `
+                    <div class="flex items-center gap-4 p-4 glass-card border-white/5">
+                        <img src="${thumb}" class="w-12 h-16 object-cover rounded">
+                        <div class="flex-grow">
+                            <h4 class="serif text-lg font-bold">${item.name}</h4>
+                            <p class="text-[#4ade80] price-font text-sm">₹${item.price}</p>
+                        </div>
+                        <button onclick="addToCart('${item.id}')" class="p-2 text-[#4ade80]"><i data-lucide="shopping-cart" class="w-4 h-4"></i></button>
+                        <button onclick="toggleWishlist('${item.id}')" class="p-2 text-muted"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // --- MODAL WISHLIST BUTTON UPDATE ---
+        function updateModalWishButton(id) {
+            const btn = document.getElementById('modal-wish-toggle');
+            const isWished = wishlist.includes(id);
+            if (isWished) {
+                btn.innerHTML = `<i data-lucide="heart" class="w-4 h-4 fill-[#ff4b2b] text-[#ff4b2b]"></i> Added to Wishlist`;
+            } else {
+                btn.innerHTML = `<i data-lucide="heart" class="w-4 h-4"></i> Add to Wishlist`;
+            }
+            lucide.createIcons();
+        }
+
+        // --- CART LOGIC ---
+        function addToCart(id) { 
+            const p = products.find(x => x.id === id);
+            if(p) { cart.push({...p, cartId: Date.now()}); updateCart(); }
+        }
+
+        function updateCart() {
+            document.getElementById('cart-list').innerHTML = cart.map((item, idx) => {
+                const thumb = item.coverImg || (Array.isArray(item.media) ? item.media[0] : "");
+                return `
+                <div class="flex items-center gap-4 p-3 glass-card">
+                    <img src="${thumb}" class="w-12 h-16 object-cover rounded">
+                    <div class="flex-grow">
+                        <h4 class="serif font-bold">${item.name}</h4>
+                        <p class="price-font text-[#4ade80] text-sm">₹${item.price}</p>
+                    </div>
+                    <button onclick="cart.splice(${idx},1); updateCart()"><i data-lucide="trash-2" class="w-4 h-4 text-red-400"></i></button>
+                </div>
+            `}).join('');
+            const total = cart.reduce((s, x) => s + x.price, 0);
+            document.getElementById('cart-total').innerText = "₹" + total;
+            const badge = document.getElementById('cart-badge');
+            badge.innerText = cart.length;
+            badge.classList.toggle('hidden', cart.length === 0);
+            lucide.createIcons();
+        }
+
+        // --- WHATSAPP LOGIC ---
+        function buyNowWhatsApp(id) {
+            const p = products.find(x => x.id === id);
+            const msg = `🏛️ *LUMIÈRE ARTISAN ENQUIRY*\n\n*Product:* ${p.name}\n*Price:* ₹${p.price}\n\nI'm interested in this frame. Is it available?`;
+            window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function checkoutWhatsApp() {
+            if(cart.length === 0) return;
+            let msg = "🏛️ *LUMIÈRE - BATCH ORDER*\n\n";
+            cart.forEach((i, idx) => msg += `${idx+1}. *${i.name}* - ₹${i.price}\n`);
+            window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        // --- MODAL & THEME ---
+        function openModal(id) {
+            const p = products.find(x => x.id === id);
+            document.getElementById('modal-name').innerText = p.name;
+            document.getElementById('modal-tag').innerText = "#" + p.tag;
+            document.getElementById('modal-price').innerText = "₹" + p.price;
+            document.getElementById('modal-desc').innerText = p.desc;
+            
+            setupCarousel(p);
+            updateModalWishButton(id); // Initial state of button
+            
+            document.getElementById('modal-buy-now').onclick = () => buyNowWhatsApp(p.id);
+            document.getElementById('modal-add-cart').onclick = () => addToCart(p.id);
+            document.getElementById('modal-wish-toggle').onclick = () => toggleWishlist(p.id);
+            document.getElementById('product-modal').style.display = 'flex';
+            lucide.createIcons();
+        }
+
+        function closeModal() { document.getElementById('product-modal').style.display = 'none'; }
+        function toggleCartDrawer() { document.getElementById('cart-drawer').classList.toggle('active'); }
+        function toggleWishDrawer() { document.getElementById('wish-drawer').classList.toggle('active'); renderWishlistDrawer(); }
+        function toggleTheme() {
+            const body = document.body;
+            body.classList.toggle('dark');
+            const isDark = body.classList.contains('dark');
+            document.getElementById('theme-icon-light').classList.toggle('hidden', isDark);
+            document.getElementById('theme-icon-dark').classList.toggle('hidden', !isDark);
+        }
+
+        function handleReveal() {
+            document.querySelectorAll('.reveal').forEach(el => {
+                if(el.getBoundingClientRect().top < window.innerHeight - 50) el.classList.add('active');
+            });
+        }
+
+        document.getElementById('product-search').addEventListener('input', renderProducts);
+        window.addEventListener('scroll', handleReveal);
+        initApp();
+    </script>
+</body>
+</html>

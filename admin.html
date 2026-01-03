@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUMIÈRE | Admin Management</title>
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,400&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --text-main: #ffffff;
+            --accent: #4ade80;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .serif { font-family: 'Cormorant Garamond', serif; }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+        }
+
+        .input-field {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            padding: 12px;
+            width: 100%;
+            outline: none;
+            transition: 0.3s;
+            color: white;
+            font-size: 0.875rem;
+        }
+
+        .input-field:focus { border-color: var(--accent); }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #000;
+            font-weight: 700;
+            padding: 12px 24px;
+            border-radius: 12px;
+            transition: 0.3s;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.1em;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(74, 222, 128, 0.2);
+        }
+
+        .loading-overlay, .auth-overlay {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        .auth-overlay {
+            background: radial-gradient(circle at top right, #1a1a1a, #000);
+            z-index: 9000;
+        }
+
+        #product-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .tab-btn {
+            position: relative;
+            padding-bottom: 1rem;
+            opacity: 0.5;
+            transition: 0.3s;
+        }
+
+        .tab-btn.active {
+            opacity: 1;
+            border-bottom: 2px solid var(--accent);
+            color: var(--accent);
+        }
+
+        #dashboard-content { display: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 10px; }
+        
+        @media (max-width: 768px) {
+            .inventory-table-container { overflow-x: auto; }
+            .serif.text-5xl { font-size: 2.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="loading-overlay" id="loader">
+        <div class="w-12 h-12 border-4 border-[#4ade80] border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p class="text-[10px] uppercase tracking-widest font-bold text-white">Lumière Artisan Syncing...</p>
+    </div>
+
+    <div class="auth-overlay hidden" id="auth-screen">
+        <div class="glass-card w-full max-w-md p-10 m-4 animate__animated animate__fadeInUp">
+            <div class="text-center mb-10">
+                <div class="w-12 h-12 border border-[#4ade80] flex items-center justify-center rotate-45 mx-auto mb-6">
+                    <span class="rotate-[-45deg] font-bold text-xs">LM</span>
+                </div>
+                <h2 class="serif text-4xl mb-2">Atelier Access</h2>
+                <p class="text-[10px] uppercase tracking-[0.3em] opacity-40 font-bold">Authorized Personnel Only</p>
+            </div>
+            
+            <form id="login-form" class="space-y-5">
+                <div>
+                    <label class="text-[9px] uppercase tracking-widest opacity-40 mb-2 block font-bold">Admin Email</label>
+                    <input type="email" id="login-email" class="input-field" required placeholder="admin@lumiere.com">
+                </div>
+                <div>
+                    <label class="text-[9px] uppercase tracking-widest opacity-40 mb-2 block font-bold">Secret Password</label>
+                    <input type="password" id="login-password" class="input-field" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn-primary w-full py-4 mt-4">Enter Dashboard</button>
+            </form>
+            <p id="login-error" class="text-red-500 text-[10px] mt-4 text-center hidden font-bold"></p>
+        </div>
+    </div>
+
+    <div id="dashboard-content" class="p-4 md:p-10 animate__animated animate__fadeIn">
+        <div class="max-w-7xl mx-auto">
+            
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6">
+                <div>
+                    <h1 class="serif text-5xl mb-2">Atelier Dashboard</h1>
+                    <div class="flex items-center gap-3">
+                        <span class="w-2 h-2 bg-[#4ade80] rounded-full animate-pulse"></span>
+                        <p class="opacity-50 text-[9px] uppercase tracking-widest font-bold">System Online & Secure</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <button onclick="handleLogout()" class="px-5 py-3 border border-red-500/20 text-red-500 rounded-xl hover:bg-red-500/10 transition text-[10px] font-bold uppercase tracking-widest">Logout</button>
+                    <a href="index.html" target="_blank" class="px-5 py-3 border border-white/10 rounded-xl flex items-center gap-2 hover:bg-white/5 transition text-[10px] font-bold uppercase tracking-widest"><i data-lucide="external-link" class="w-4 h-4"></i> View Website</a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+                <div class="glass-card p-6">
+                    <p class="text-[9px] uppercase font-bold opacity-40 mb-2">Collection</p>
+                    <h4 id="stat-products" class="serif text-3xl">0</h4>
+                </div>
+                <div class="glass-card p-6 border-l-2 border-[#4ade80]">
+                    <p class="text-[9px] uppercase font-bold opacity-40 mb-2">Site Visits</p>
+                    <h4 id="stat-visits" class="serif text-3xl">0</h4>
+                </div>
+                <div class="glass-card p-6">
+                    <p class="text-[9px] uppercase font-bold opacity-40 mb-2">Wishlisted</p>
+                    <h4 id="stat-wishlist" class="serif text-3xl">0</h4>
+                </div>
+                <div class="glass-card p-6">
+                    <p class="text-[9px] uppercase font-bold opacity-40 mb-2">Categories</p>
+                    <h4 id="stat-tags" class="serif text-3xl">0</h4>
+                </div>
+            </div>
+
+            <div class="flex gap-6 border-b border-white/10 mb-10 overflow-x-auto no-scrollbar">
+                <button onclick="switchTab('inventory')" id="tab-inventory" class="tab-btn active whitespace-nowrap text-[10px] font-bold uppercase tracking-widest">Inventory</button>
+                <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn whitespace-nowrap text-[10px] font-bold uppercase tracking-widest">Global Settings</button>
+                <button onclick="switchTab('hero')" id="tab-hero" class="tab-btn whitespace-nowrap text-[10px] font-bold uppercase tracking-widest">Hero Gallery</button>
+            </div>
+
+            <div id="section-inventory" class="animate__animated animate__fadeIn">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="serif text-2xl italic">Product Catalog</h3>
+                    <button onclick="openAddModal()" class="btn-primary flex items-center gap-2"><i data-lucide="plus" class="w-4 h-4"></i> Add Frame</button>
+                </div>
+                <div class="glass-card inventory-table-container">
+                    <table class="w-full text-left min-w-[700px]">
+                        <thead>
+                            <tr class="text-[10px] uppercase opacity-40 border-b border-white/5">
+                                <th class="px-6 py-4">Preview</th>
+                                <th class="px-6 py-4">Name</th>
+                                <th class="px-6 py-4">Tag</th>
+                                <th class="px-6 py-4">Price</th>
+                                <th class="px-6 py-4">Wishlisted</th>
+                                <th class="px-6 py-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-product-list" class="text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="section-settings" class="hidden animate__animated animate__fadeIn">
+                <div class="max-w-2xl">
+                    <h3 class="serif text-2xl italic mb-6">Global Settings</h3>
+                    <div class="glass-card p-8 space-y-8">
+                        <div>
+                            <label class="text-[10px] uppercase opacity-50 mb-3 block font-bold">Banner Text</label>
+                            <textarea id="set-banner" class="input-field h-24"></textarea>
+                        </div>
+                        <div>
+                            <label class="text-[10px] uppercase opacity-50 mb-3 block font-bold">WhatsApp Number</label>
+                            <input type="text" id="set-whatsapp" class="input-field">
+                        </div>
+                        <button onclick="saveGlobalSettings()" class="btn-primary w-full py-4">Update Settings</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="section-hero" class="hidden animate__animated animate__fadeIn">
+                <h3 class="serif text-2xl italic mb-6">Hero Masonry Gallery</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <script>
+                        for(let i=1; i<=4; i++) {
+                            document.write(`
+                                <div class="glass-card p-6">
+                                    <p class="text-[10px] uppercase font-bold text-[#4ade80] mb-4">Slot ${i}</p>
+                                    <div class="relative w-full h-40 bg-white/5 rounded-lg mb-4 overflow-hidden">
+                                        <img id="prev-h${i}" class="w-full h-full object-cover">
+                                    </div>
+                                    <input type="text" id="h${i}-url" class="input-field mb-3" placeholder="URL">
+                                    <input type="file" onchange="uploadHero(this, 'h${i}')" class="text-[9px] text-white/40 cursor-pointer">
+                                </div>
+                            `);
+                        }
+                    </script>
+                </div>
+                <div class="mt-8"><button onclick="saveHeroImages()" class="btn-primary px-12 py-4">Save Layout</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="product-modal">
+        <div class="glass-card w-full max-w-2xl p-6 md:p-8 m-4 relative animate__animated animate__zoomIn max-h-[90vh] overflow-y-auto no-scrollbar">
+            <button onclick="closeModal()" class="absolute top-6 right-6 opacity-40 hover:opacity-100 transition"><i data-lucide="x"></i></button>
+            <h2 id="modal-title" class="serif text-3xl mb-8">Product Details</h2>
+            
+            <form id="product-form" class="space-y-6">
+                <input type="hidden" id="edit-id">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="p-name" class="input-field" placeholder="Name" required>
+                    <select id="p-tag" class="input-field">
+                        <option value="Gods">Gods</option><option value="Modern">Modern</option><option value="Vintage">Vintage</option><option value="Premium">Premium</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="number" id="p-price" class="input-field" placeholder="Price" required>
+                    <input type="text" id="p-size" class="input-field" placeholder="Sizes">
+                </div>
+                <textarea id="p-desc" class="input-field h-24" placeholder="Description"></textarea>
+
+                <!-- COVER IMAGE SECTION -->
+                <div class="p-5 bg-white/5 rounded-2xl border border-white/10">
+                    <h4 class="text-[10px] uppercase tracking-widest font-bold text-[#4ade80] mb-4">Cover Image (Thumbnail)</h4>
+                    <input type="text" id="p-cover-url" class="input-field mb-3" placeholder="Cover Image Link URL">
+                    <div class="flex items-center gap-3">
+                        <input type="file" id="p-cover-file" onchange="uploadToField(this, 'p-cover-url')" class="text-[10px] text-white/40">
+                    </div>
+                </div>
+
+                <!-- CAROUSEL SECTION -->
+                <div class="p-5 bg-white/5 rounded-2xl border border-white/10">
+                    <h4 class="text-[10px] uppercase tracking-widest font-bold text-[#4ade80] mb-4">Carousel Media</h4>
+                    <textarea id="p-media-links" class="input-field h-32 text-xs" placeholder="Paste Links (One per line)"></textarea>
+                    <div class="mt-3"><input type="file" onchange="uploadToMedia(this)" class="text-[10px] text-white/40"></div>
+                </div>
+
+                <button type="submit" class="w-full btn-primary py-4">Save Product</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+            const firebaseConfig = {
+  apiKey: "AIzaSyBoFuHriOruy2SrwkDbjH_bqD1zoMlRJzA",
+  authDomain: "framee-590ec.firebaseapp.com",
+  projectId: "framee-590ec",
+  storageBucket: "framee-590ec.firebasestorage.app",
+  messagingSenderId: "768835510",
+  appId: "1:768835510:web:4ecf382ea2f4b1e8298b17"
+};
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        const storage = firebase.storage();
+
+        lucide.createIcons();
+        let productsArray = [];
+
+        auth.onAuthStateChanged(user => {
+            document.getElementById('loader').style.display = 'none';
+            if (user) {
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('dashboard-content').style.display = 'block';
+                initAdmin();
+            } else {
+                document.getElementById('auth-screen').style.display = 'flex';
+                document.getElementById('dashboard-content').style.display = 'none';
+            }
+        });
+
+        document.getElementById('login-form').onsubmit = (e) => {
+            e.preventDefault();
+            auth.signInWithEmailAndPassword(document.getElementById('login-email').value, document.getElementById('login-password').value).catch(e => {
+                const err = document.getElementById('login-error');
+                err.innerText = "Denied."; err.classList.remove('hidden');
+            });
+        };
+
+        function handleLogout() { auth.signOut(); }
+        function switchTab(tab) {
+            ['inventory', 'settings', 'hero'].forEach(t => {
+                document.getElementById('section-' + t).classList.add('hidden');
+                document.getElementById('tab-' + t).classList.remove('active');
+            });
+            document.getElementById('section-' + tab).classList.remove('hidden');
+            document.getElementById('tab-' + tab).classList.add('active');
+        }
+
+        function initAdmin() {
+            db.ref('products').on('value', snap => {
+                const data = snap.val(); productsArray = [];
+                let totalWish = 0; let cats = new Set();
+                for (let key in data) {
+                    const p = {id: key, ...data[key]};
+                    productsArray.push(p); totalWish += (p.wishlistCount || 0); if(p.tag) cats.add(p.tag);
+                }
+                document.getElementById('stat-products').innerText = productsArray.length;
+                document.getElementById('stat-wishlist').innerText = totalWish;
+                document.getElementById('stat-tags').innerText = cats.size;
+                renderAdminTable();
+            });
+            db.ref('settings').on('value', snap => {
+                const data = snap.val(); if(data) {
+                    document.getElementById('set-banner').value = data.bannerText || "";
+                    document.getElementById('set-whatsapp').value = data.whatsapp || "";
+                }
+            });
+            db.ref('heroImages').on('value', snap => {
+                const data = snap.val(); if(data) {
+                    for(let i=1; i<=4; i++) {
+                        const url = data['h'+i] || "";
+                        document.getElementById('h'+i+'-url').value = url; document.getElementById('prev-h'+i).src = url;
+                    }
+                }
+            });
+            db.ref('stats/visits').on('value', snap => document.getElementById('stat-visits').innerText = snap.val() || 0);
+        }
+
+        function renderAdminTable() {
+            const list = document.getElementById('admin-product-list');
+            list.innerHTML = productsArray.map(p => `
+                <tr class="border-b border-white/5 hover:bg-white/5">
+                    <td class="px-6 py-4"><img src="${p.coverImg || (p.media ? p.media[0] : '')}" class="w-10 h-12 object-cover rounded"></td>
+                    <td class="px-6 py-4 font-bold text-white/90">${p.name}</td>
+                    <td class="px-6 py-4 text-[#4ade80] text-[10px] font-bold uppercase">${p.tag}</td>
+                    <td class="px-6 py-4 font-bold">₹${p.price}</td>
+                    <td class="px-6 py-4 text-white/60"><i data-lucide="heart" class="w-3 h-3 text-[#ff4b2b] fill-[#ff4b2b] inline"></i> ${p.wishlistCount || 0}</td>
+                    <td class="px-6 py-4 text-right">
+                        <button onclick="editProduct('${p.id}')" class="p-2 text-[#4ade80]"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                        <button onclick="deleteProduct('${p.id}')" class="p-2 text-red-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `).join(''); lucide.createIcons();
+        }
+
+        async function uploadFile(file, path) {
+            document.getElementById('loader').style.display = 'flex';
+            try {
+                const ref = storage.ref(path + '/' + Date.now() + "_" + file.name);
+                await ref.put(file); return await ref.getDownloadURL();
+            } finally { document.getElementById('loader').style.display = 'none'; }
+        }
+
+        async function uploadHero(input, id) {
+            const url = await uploadFile(input.files[0], 'hero');
+            if(url) { document.getElementById(id + '-url').value = url; document.getElementById('prev-' + id).src = url; }
+        }
+
+        async function uploadToField(input, targetId) {
+            const url = await uploadFile(input.files[0], 'covers');
+            if(url) document.getElementById(targetId).value = url;
+        }
+
+        async function uploadToMedia(input) {
+            const url = await uploadFile(input.files[0], 'products');
+            if(url) {
+                const area = document.getElementById('p-media-links');
+                area.value += (area.value.trim() ? "\n" : "") + url;
+            }
+        }
+
+        function saveGlobalSettings() {
+            db.ref('settings').update({ bannerText: document.getElementById('set-banner').value, whatsapp: document.getElementById('set-whatsapp').value }).then(() => alert("Saved"));
+        }
+
+        function saveHeroImages() {
+            let d = {}; for(let i=1; i<=4; i++) d['h'+i] = document.getElementById('h'+i+'-url').value;
+            db.ref('heroImages').update(d).then(() => alert("Updated"));
+        }
+
+        document.getElementById('product-form').onsubmit = async function(e) {
+            e.preventDefault();
+            const mediaStr = document.getElementById('p-media-links').value.trim();
+            const data = {
+                name: document.getElementById('p-name').value,
+                tag: document.getElementById('p-tag').value,
+                price: parseInt(document.getElementById('p-price').value),
+                desc: document.getElementById('p-desc').value,
+                sizes: document.getElementById('p-size').value,
+                coverImg: document.getElementById('p-cover-url').value,
+                media: mediaStr ? mediaStr.split(/\n/).map(l => l.trim()) : []
+            };
+            const id = document.getElementById('edit-id').value;
+            if(id) await db.ref('products/' + id).update(data); else { data.wishlistCount = 0; await db.ref('products').push(data); }
+            closeModal();
+        };
+
+        function deleteProduct(id) { if(confirm("Confirm?")) db.ref('products/' + id).remove(); }
+        function editProduct(id) {
+            const p = productsArray.find(x => x.id === id);
+            document.getElementById('edit-id').value = p.id;
+            document.getElementById('p-name').value = p.name;
+            document.getElementById('p-tag').value = p.tag;
+            document.getElementById('p-price').value = p.price;
+            document.getElementById('p-desc').value = p.desc;
+            document.getElementById('p-size').value = p.sizes || "";
+            document.getElementById('p-cover-url').value = p.coverImg || "";
+            document.getElementById('p-media-links').value = (p.media || []).join("\n");
+            document.getElementById('modal-title').innerText = "Edit Frame";
+            document.getElementById('product-modal').style.display = 'flex';
+        }
+
+        function openAddModal() { document.getElementById('product-form').reset(); document.getElementById('edit-id').value = ""; document.getElementById('product-modal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('product-modal').style.display = 'none'; }
+    </script>
+</body>
+</html>
